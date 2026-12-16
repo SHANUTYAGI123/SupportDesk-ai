@@ -3,6 +3,7 @@ services:
   - type: web
     name: supportdesk-backend
     runtime: node
+    plan: free
     rootDir: ai-ticket-assistant
     buildCommand: npm install
     startCommand: npm start
