@@ -39,7 +39,7 @@ services:
     runtime: static
     rootDir: ai-ticket-frontend
     buildCommand: npm run build
-    publishDir: dist
+    staticPublishPath: dist
     routes:
       - type: rewrite
         source: /*
