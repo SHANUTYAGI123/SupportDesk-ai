@@ -21,9 +21,72 @@ function getTransporter() {
 }
 
 export const sendMail = async (to, subject, text, html) => {
+  const fromEmail =
+    process.env.SMTP_FROM ||
+    process.env.MAILTRAP_FROM ||
+    process.env.SMTP_USER ||
+    process.env.MAILTRAP_SMTP_USER;
+
   try {
+    // 1. Resend HTTP API (works on Render free tier where SMTP ports are blocked)
+    if (process.env.RESEND_API_KEY) {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: `SupportDesk AI <${fromEmail || "onboarding@resend.dev"}>`,
+          to: [to],
+          subject,
+          text,
+          html: html || text,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || `Resend error (${res.status})`);
+      console.log("📧 Email sent via Resend:", data.id);
+      return data;
+    }
+
+    // 2. Mailtrap Live HTTP API (bypasses blocked SMTP port 587 on Render free tier)
+    const smtpHost = process.env.SMTP_HOST || process.env.MAILTRAP_SMTP_HOST;
+    const mailtrapToken =
+      process.env.MAILTRAP_API_TOKEN ||
+      (smtpHost === "live.smtp.mailtrap.io"
+        ? process.env.SMTP_PASS || process.env.MAILTRAP_SMTP_PASS
+        : null);
+
+    if (mailtrapToken) {
+      const res = await fetch("https://send.api.mailtrap.io/api/send", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${mailtrapToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: { email: fromEmail || "hello@demomailtrap.co", name: "SupportDesk AI" },
+          to: [{ email: to }],
+          subject,
+          text,
+          html: html || text,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = Array.isArray(data.errors) ? data.errors.join(", ") : data.message || `Mailtrap API error (${res.status})`;
+        throw new Error(msg);
+      }
+      console.log("📧 Email sent via Mailtrap API:", data.message_ids?.[0] || "ok");
+      return data;
+    }
+
+    // 3. Fallback to Nodemailer SMTP (local dev / non-blocked hosts)
     const info = await getTransporter().sendMail({
-      from: `"SupportDesk AI" <${process.env.SMTP_FROM || process.env.MAILTRAP_FROM || process.env.SMTP_USER || process.env.MAILTRAP_SMTP_USER}>`,
+      from: `"SupportDesk AI" <${fromEmail}>`,
       to,
       subject,
       text,
