@@ -21,72 +21,9 @@ function getTransporter() {
 }
 
 export const sendMail = async (to, subject, text, html) => {
-  const fromEmail =
-    process.env.SMTP_FROM ||
-    process.env.MAILTRAP_FROM ||
-    process.env.SMTP_USER ||
-    process.env.MAILTRAP_SMTP_USER;
-
   try {
-    // 1. Resend HTTP API (works on Render free tier where SMTP ports are blocked)
-    if (process.env.RESEND_API_KEY) {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: `SupportDesk AI <${fromEmail || "onboarding@resend.dev"}>`,
-          to: [to],
-          subject,
-          text,
-          html: html || text,
-        }),
-        signal: AbortSignal.timeout(8000),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || `Resend error (${res.status})`);
-      console.log("📧 Email sent via Resend:", data.id);
-      return data;
-    }
-
-    // 2. Mailtrap Live HTTP API (bypasses blocked SMTP port 587 on Render free tier)
-    const smtpHost = process.env.SMTP_HOST || process.env.MAILTRAP_SMTP_HOST;
-    const mailtrapToken =
-      process.env.MAILTRAP_API_TOKEN ||
-      (smtpHost === "live.smtp.mailtrap.io"
-        ? process.env.SMTP_PASS || process.env.MAILTRAP_SMTP_PASS
-        : null);
-
-    if (mailtrapToken) {
-      const res = await fetch("https://send.api.mailtrap.io/api/send", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${mailtrapToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: { email: fromEmail || "hello@demomailtrap.co", name: "SupportDesk AI" },
-          to: [{ email: to }],
-          subject,
-          text,
-          html: html || text,
-        }),
-        signal: AbortSignal.timeout(8000),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        const msg = Array.isArray(data.errors) ? data.errors.join(", ") : data.message || `Mailtrap API error (${res.status})`;
-        throw new Error(msg);
-      }
-      console.log("📧 Email sent via Mailtrap API:", data.message_ids?.[0] || "ok");
-      return data;
-    }
-
-    // 3. Fallback to Nodemailer SMTP (local dev / non-blocked hosts)
     const info = await getTransporter().sendMail({
-      from: `"SupportDesk AI" <${fromEmail}>`,
+      from: `"SupportDesk AI" <${process.env.SMTP_FROM || process.env.MAILTRAP_FROM || process.env.SMTP_USER || process.env.MAILTRAP_SMTP_USER}>`,
       to,
       subject,
       text,
@@ -110,6 +47,34 @@ const escapeHtml = (str = "") =>
     .replace(/'/g, "&#39;");
 
 // ─── Styled Email Templates ───
+
+export const sendWelcomeEmail = async (userEmail) => {
+  const subject = `Welcome to SupportDesk AI!`;
+  const html = `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #6366f1, #8b5cf6); padding: 24px 32px;">
+        <h1 style="color: #fff; margin: 0; font-size: 22px;">Welcome to SupportDesk AI</h1>
+      </div>
+      <div style="padding: 24px 32px; background: #fafafa;">
+        <p style="color: #374151; font-size: 16px; line-height: 1.6;">Hi ${escapeHtml(userEmail)},</p>
+        <p style="color: #374151; font-size: 16px; line-height: 1.6;">Thanks for signing up! We're glad to have you onboard.</p>
+        <div style="background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+          <p style="margin: 4px 0; color: #6b7280; font-size: 13px;">WHAT YOU CAN DO NEXT</p>
+          <ul style="margin: 8px 0 0; padding-left: 18px; color: #374151; font-size: 14px; line-height: 1.7;">
+            <li>Submit support tickets for instant AI triage and priority routing</li>
+            <li>Track ticket status and resolutions in real time</li>
+            <li>Manage your skills in your Profile page</li>
+          </ul>
+        </div>
+        <p style="color: #6b7280; font-size: 14px;">Need help? Log in anytime and create a ticket.</p>
+      </div>
+      <div style="background: #f3f4f6; padding: 16px 32px; text-align: center;">
+        <p style="color: #9ca3af; font-size: 12px; margin: 0;">SupportDesk AI • Automated Notification</p>
+      </div>
+    </div>
+  `;
+  return sendMail(userEmail, subject, `Hi ${userEmail}, thanks for signing up for SupportDesk AI!`, html);
+};
 
 export const sendTicketCreatedToUser = async (userEmail, ticket) => {
   const subject = `✅ Ticket Received: ${ticket.title}`;

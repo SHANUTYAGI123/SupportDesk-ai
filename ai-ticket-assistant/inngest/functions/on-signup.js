@@ -1,7 +1,7 @@
 import { inngest } from "../client.js";
 import User from "../../models/user.js";
 import { NonRetriableError } from "inngest";
-import { sendMail } from "../../utils/mailer.js";
+import { sendWelcomeEmail } from "../../utils/mailer.js";
 
 export const onUserSignup = inngest.createFunction(
   { id: "on-user-signup", retries: 2, triggers: [{ event: "user/signup" }] },
@@ -17,12 +17,7 @@ export const onUserSignup = inngest.createFunction(
       });
 
       await step.run("send-welcome-email", async () => {
-        const subject = `Welcome to the app`;
-        const message = `Hi,
-            \n\n
-            Thanks for signing up. We're glad to have you onboard!
-            `;
-        await sendMail(user.email, subject, message);
+        await sendWelcomeEmail(user.email);
       });
 
       return { success: true };
