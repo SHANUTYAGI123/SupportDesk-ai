@@ -6,6 +6,8 @@ import {
   updateUser,
   logout,
   deleteUser,
+  getProfile,
+  updateProfile,
 } from "../controllers/user.js";
 
 import rateLimit from "express-rate-limit";
@@ -19,6 +21,9 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many authentication attempts, please try again later." },
 });
+
+router.get("/profile", authenticate, getProfile);
+router.put("/profile", authenticate, updateProfile);
 
 router.post("/update-user", authenticate, updateUser);
 router.get("/users", authenticate, getUsers);

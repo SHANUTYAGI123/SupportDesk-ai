@@ -42,6 +42,9 @@ export default function Navbar() {
             <Link to="/tickets" className="btn btn-ghost btn-sm font-medium">
               <LayoutDashboard size={16} /> Dashboard
             </Link>
+            <Link to="/profile" className="btn btn-ghost btn-sm font-medium">
+              <User size={16} /> Profile
+            </Link>
             {user && user?.role === "admin" && (
               <Link to="/admin" className="btn btn-ghost btn-sm font-medium">
                 Admin
@@ -57,6 +60,11 @@ export default function Navbar() {
                 <li className="px-4 py-3 border-b border-base-200 mb-2 flex flex-col items-start gap-1">
                   <span className="text-xs font-bold uppercase text-primary tracking-wider">Account</span>
                   <span className="opacity-80 text-sm truncate w-full">{user?.email}</span>
+                </li>
+                <li>
+                  <Link to="/profile" className="flex items-center gap-2 py-2">
+                    <User size={16} /> Profile & Skills
+                  </Link>
                 </li>
                 <li>
                   <button onClick={logout} className="text-error hover:bg-error/10 hover:text-error flex items-center gap-2 py-2">

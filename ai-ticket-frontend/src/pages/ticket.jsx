@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
-import { ArrowLeft, Calendar, Sparkles, User, Tag, CheckCircle } from "lucide-react";
+import { ArrowLeft, Calendar, Sparkles, User, Tag, CheckCircle, Edit2, Trash2, Save, X } from "lucide-react";
 
 export default function TicketDetailsPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [ticket, setTicket] = useState(null);
   const [loading, setLoading] = useState(true);
   const [resolution, setResolution] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editForm, setEditForm] = useState({ title: "", description: "" });
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const token = localStorage.getItem("token");
   const user = JSON.parse(localStorage.getItem("user") || "{}");
@@ -27,6 +32,10 @@ export default function TicketDetailsPage() {
         const data = await res.json();
         if (res.ok) {
           setTicket(data.ticket);
+          setEditForm({
+            title: data.ticket.title || "",
+            description: data.ticket.description || "",
+          });
         } else {
           alert(data.message || "Failed to fetch ticket");
         }
@@ -105,8 +114,67 @@ export default function TicketDetailsPage() {
       </div>
     );
 
+  const handleUpdateTicket = async (e) => {
+    e.preventDefault();
+    setSavingEdit(true);
+    try {
+      const res = await fetch(
+        `${import.meta.env.VITE_SERVER_URL}/api/tickets/${id}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(editForm),
+        }
+      );
+      const data = await res.json();
+      if (res.ok) {
+        setTicket({ ...ticket, title: data.ticket.title, description: data.ticket.description });
+        setIsEditing(false);
+      } else {
+        alert(data.message || data.error || "Failed to update ticket");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Something went wrong");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDeleteTicket = async () => {
+    if (!window.confirm("Are you sure you want to delete this ticket?")) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(
+        `${import.meta.env.VITE_SERVER_URL}/api/tickets/${id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      const data = await res.json();
+      if (res.ok) {
+        navigate("/tickets");
+      } else {
+        alert(data.message || data.error || "Failed to delete ticket");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Something went wrong");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const isAssigned = ticket.assignedTo && ticket.assignedTo._id === user._id;
   const isAdmin = user.role === "admin";
+  const isOwner = ticket.createdBy && ticket.createdBy === user._id;
+  const canModify = isOwner || isAdmin;
   const canResolve = (isAssigned || isAdmin) && ticket.status !== "RESOLVED";
 
   return (
@@ -119,14 +187,37 @@ export default function TicketDetailsPage() {
         {/* Header Card */}
         <div className="card bg-base-100 shadow-xl border border-base-300 overflow-hidden mb-8">
           <div className="bg-gradient-to-r from-primary/10 via-secondary/10 to-accent/10 p-6 md:p-8 border-b border-base-300">
-            <div className="flex flex-wrap items-center gap-3 mb-4">
-              <span className={`badge badge-lg font-bold shadow-sm ${getStatusColor(ticket.status)}`}>
-                {ticket.status?.toUpperCase() || 'OPEN'}
-              </span>
-              {ticket.priority && (
-                <span className={`badge badge-lg font-bold shadow-sm badge-outline ${getPriorityColor(ticket.priority)}`}>
-                  {ticket.priority?.toUpperCase()} PRIORITY
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className={`badge badge-lg font-bold shadow-sm ${getStatusColor(ticket.status)}`}>
+                  {ticket.status?.toUpperCase() || 'OPEN'}
                 </span>
+                {ticket.priority && (
+                  <span className={`badge badge-lg font-bold shadow-sm badge-outline ${getPriorityColor(ticket.priority)}`}>
+                    {ticket.priority?.toUpperCase()} PRIORITY
+                  </span>
+                )}
+              </div>
+              {canModify && (
+                <div className="flex items-center gap-2">
+                  {ticket.status !== "RESOLVED" && (
+                    <button
+                      type="button"
+                      onClick={() => setIsEditing(!isEditing)}
+                      className="btn btn-sm btn-outline gap-1.5"
+                    >
+                      {isEditing ? <><X size={14} /> Cancel</> : <><Edit2 size={14} /> Edit</>}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleDeleteTicket}
+                    disabled={deleting}
+                    className="btn btn-sm btn-outline btn-error gap-1.5"
+                  >
+                    <Trash2 size={14} /> {deleting ? "Deleting..." : "Delete"}
+                  </button>
+                </div>
               )}
             </div>
             <h1 className="text-3xl md:text-4xl font-extrabold text-base-content mb-4 tracking-tight leading-tight">
@@ -151,6 +242,52 @@ export default function TicketDetailsPage() {
           </div>
           
           <div className="card-body p-6 md:p-8">
+            {isEditing ? (
+              <form onSubmit={handleUpdateTicket} className="space-y-4 mb-8 bg-base-200/50 p-6 rounded-2xl border border-base-200">
+                <h3 className="text-lg font-bold flex items-center gap-2">
+                  <Edit2 size={18} className="text-primary" /> Edit Ticket
+                </h3>
+                <div className="form-control">
+                  <label className="label">
+                    <span className="label-text font-medium">Title</span>
+                  </label>
+                  <input
+                    type="text"
+                    className="input input-bordered w-full bg-base-100"
+                    value={editForm.title}
+                    onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="form-control">
+                  <label className="label">
+                    <span className="label-text font-medium">Description</span>
+                  </label>
+                  <textarea
+                    className="textarea textarea-bordered w-full h-32 bg-base-100"
+                    value={editForm.description}
+                    onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                    required
+                  ></textarea>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsEditing(false)}
+                    className="btn btn-ghost btn-sm"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingEdit}
+                    className="btn btn-primary btn-sm gap-1.5"
+                  >
+                    <Save size={14} /> {savingEdit ? "Saving..." : "Save Changes"}
+                  </button>
+                </div>
+              </form>
+            ) : (
             <div className="mb-8">
               <h3 className="text-lg font-bold mb-3 flex items-center gap-2 text-base-content/80">
                 Description
@@ -159,6 +296,7 @@ export default function TicketDetailsPage() {
                 {ticket.description}
               </p>
             </div>
+            )}
 
             {/* Metadata Section */}
             {(ticket.relatedSkills?.length > 0 || ticket.helpfulNotes) && (

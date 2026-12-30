@@ -99,7 +99,7 @@ export const getTicket = async (req, res) => {
       ticket = await Ticket.findOne({
         createdBy: user._id,
         _id: req.params.id,
-      }).select("title description status createdAt");
+      }).select("title description status createdAt createdBy");
     }
 
     if (!ticket) {
@@ -166,6 +166,70 @@ export const resolveTicket = async (req, res) => {
     return res.status(200).json({ message: "Ticket resolved successfully", ticket });
   } catch (error) {
     console.error("Error resolving ticket", error.message);
+    return res.status(500).json({ message: "Internal Server Error" });
+  }
+};
+
+export const updateTicket = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid ticket ID" });
+    }
+
+    const { title, description } = req.body;
+    if (typeof title !== "string" || typeof description !== "string" || !title.trim() || !description.trim()) {
+      return res.status(400).json({ message: "Title and description are required" });
+    }
+
+    const ticket = await Ticket.findById(id);
+    if (!ticket) {
+      return res.status(404).json({ message: "Ticket not found" });
+    }
+
+    const isOwner = ticket.createdBy && ticket.createdBy.toString() === req.user._id.toString();
+    const isAdmin = req.user.role === "admin";
+    if (!isOwner && !isAdmin) {
+      return res.status(403).json({ message: "You are not authorized to update this ticket" });
+    }
+
+    if (ticket.status === "RESOLVED") {
+      return res.status(400).json({ message: "Resolved tickets cannot be edited" });
+    }
+
+    ticket.title = title.trim();
+    ticket.description = description.trim();
+    await ticket.save();
+
+    return res.status(200).json({ message: "Ticket updated successfully", ticket });
+  } catch (error) {
+    console.error("Error updating ticket", error.message);
+    return res.status(500).json({ message: "Internal Server Error" });
+  }
+};
+
+export const deleteTicket = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid ticket ID" });
+    }
+
+    const ticket = await Ticket.findById(id);
+    if (!ticket) {
+      return res.status(404).json({ message: "Ticket not found" });
+    }
+
+    const isOwner = ticket.createdBy && ticket.createdBy.toString() === req.user._id.toString();
+    const isAdmin = req.user.role === "admin";
+    if (!isOwner && !isAdmin) {
+      return res.status(403).json({ message: "You are not authorized to delete this ticket" });
+    }
+
+    await Ticket.findByIdAndDelete(id);
+    return res.status(200).json({ message: "Ticket deleted successfully" });
+  } catch (error) {
+    console.error("Error deleting ticket", error.message);
     return res.status(500).json({ message: "Internal Server Error" });
   }
 };

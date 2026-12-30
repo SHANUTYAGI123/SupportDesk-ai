@@ -11,6 +11,7 @@ import Signup from "./pages/signup.jsx";
 import Admin from "./pages/admin.jsx";
 import Navbar from "./components/navbar.jsx";
 import Home from "./pages/Home.jsx";
+import Profile from "./pages/Profile.jsx";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
@@ -67,6 +68,14 @@ createRoot(document.getElementById("root")).render(
           element={
             <CheckAuth protectedRoute={true}>
               <Admin />
+            </CheckAuth>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <CheckAuth protectedRoute={true}>
+              <Profile />
             </CheckAuth>
           }
         />

@@ -170,3 +170,35 @@ export const deleteUser = async (req, res) => {
     res.status(500).json({ error: "Delete failed", details: error.message });
   }
 };
+
+export const getProfile = async (req, res) => {
+  try {
+    return res.json({ user: sanitizeUser(req.user) });
+  } catch (error) {
+    return res.status(500).json({ error: "Failed to fetch profile", details: error.message });
+  }
+};
+
+export const updateProfile = async (req, res) => {
+  try {
+    const { skills } = req.body;
+    let parsedSkills = [];
+    if (Array.isArray(skills)) {
+      parsedSkills = skills.filter((s) => typeof s === "string").map((s) => s.trim()).filter(Boolean);
+    } else if (typeof skills === "string") {
+      parsedSkills = skills.split(",").map((s) => s.trim()).filter(Boolean);
+    } else {
+      return res.status(400).json({ error: "Skills must be an array or comma-separated string" });
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+      req.user._id,
+      { skills: parsedSkills },
+      { new: true }
+    ).select("-password");
+
+    return res.json({ message: "Profile updated successfully", user: sanitizeUser(updatedUser) });
+  } catch (error) {
+    return res.status(500).json({ error: "Failed to update profile", details: error.message });
+  }
+};
