@@ -8,6 +8,9 @@ function getTransporter() {
       host: process.env.SMTP_HOST || process.env.MAILTRAP_SMTP_HOST,
       port: process.env.SMTP_PORT || process.env.MAILTRAP_SMTP_PORT,
       secure: false,
+      connectionTimeout: 5000,
+      greetingTimeout: 5000,
+      socketTimeout: 5000,
       auth: {
         user: process.env.SMTP_USER || process.env.MAILTRAP_SMTP_USER,
         pass: process.env.SMTP_PASS || process.env.MAILTRAP_SMTP_PASS,
